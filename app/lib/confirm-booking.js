@@ -23,7 +23,7 @@ export async function confirmPaidBooking(bookings, booking, payment) {
     status: 'paid',
     paymentStatus: 'paid',
     paymentId: payment.paymentId,
-    paymentMethod: payment.method || booking.paymentMethod || 'Razorpay',
+    paymentMethod: payment.method || booking.paymentMethod || 'Dummy payment',
     razorpayPaymentId: payment.paymentId,
     razorpaySignature: payment.signature || booking.razorpaySignature || '',
     paidAt: new Date().toISOString(),

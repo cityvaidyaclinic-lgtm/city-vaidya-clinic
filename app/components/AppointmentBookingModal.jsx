@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { phone, phoneLabel } from '../clinic';
-import { clinicDateTime, planTypes, timeSlots } from '../lib/booking-config';
+import { clinicDateTime, planTypes } from '../lib/booking-config';
 import { useClinicPrices } from '../lib/use-clinic-prices';
 import { Icon, WhatsAppIcon } from './UI';
 
@@ -38,12 +38,13 @@ export const CONSULTATION_PLANS = [
 ];
 
 export default function AppointmentBookingModal({ isOpen, onClose, defaultConcern = '', customer = null }) {
-  const [prices, setPrices] = useClinicPrices();
+  const [prices, setPrices, dummyPayment] = useClinicPrices();
   const [plan, setSelectedPlan] = useState(CONSULTATION_PLANS[1]);
   const selectedPlan = { ...plan, price: prices[plan.id] };
   const requestId = useRef(null);
   const [bookingDate, setBookingDate] = useState('');
   const [selectedSlot, setSelectedSlot] = useState('');
+  const [openSlots, setOpenSlots] = useState([]);
   const [bookedSlots, setBookedSlots] = useState([]);
   const [isLoadingSlots, setIsLoadingSlots] = useState(false);
 
@@ -89,7 +90,8 @@ export default function AppointmentBookingModal({ isOpen, onClose, defaultConcer
 
     let isMounted = true;
     setIsLoadingSlots(true);
-    setBookedSlots(timeSlots);
+    setOpenSlots([]);
+    setBookedSlots([]);
     setSelectedSlot('');
     setErrorMessage('');
 
@@ -101,6 +103,7 @@ export default function AppointmentBookingModal({ isOpen, onClose, defaultConcer
       })
       .then((data) => {
         if (isMounted) {
+          setOpenSlots(data.slots || []);
           setBookedSlots(data.bookedSlots || []);
           setIsLoadingSlots(false);
         }
@@ -387,7 +390,8 @@ export default function AppointmentBookingModal({ isOpen, onClose, defaultConcer
                   </div>
                 ) : (
                   <div className="time-slots-grid">
-                    {timeSlots.map((slot) => {
+                    {!openSlots.length && <p className="slots-loading">No consultation batches are open on this date. The clinic may be away — please choose another day.</p>}
+                    {openSlots.map((slot) => {
                       const isBooked = bookedSlots.includes(slot);
                       const isSelected = selectedSlot === slot;
                       return (
@@ -494,11 +498,15 @@ export default function AppointmentBookingModal({ isOpen, onClose, defaultConcer
               <div className="gateway-logo">
                 <span className="gateway-shield">✓</span>
                 <div>
-                  <h4>Razorpay checkout</h4>
-                  <small>UPI, cards, netbanking and wallets. The slot is booked only after payment succeeds.</small>
+                  <h4>{dummyPayment ? 'Dummy payment (test)' : 'Razorpay checkout'}</h4>
+                  <small>
+                    {dummyPayment
+                      ? 'Razorpay is not live yet. Confirm to mark this booking as paid for testing. No money is collected.'
+                      : 'UPI, cards, netbanking and wallets. The slot is booked only after payment succeeds.'}
+                  </small>
                 </div>
               </div>
-              <span className="gateway-test-badge">RAZORPAY</span>
+              <span className="gateway-test-badge">{dummyPayment ? 'TEST' : 'RAZORPAY'}</span>
             </div>
 
             <div className="payment-summary-box">
@@ -541,14 +549,16 @@ export default function AppointmentBookingModal({ isOpen, onClose, defaultConcer
                 onClick={handleCompletePayment}
               >
                 {isProcessingPayment ? (
-                  <span>Opening Razorpay...</span>
+                  <span>{dummyPayment ? 'Confirming test payment...' : 'Opening Razorpay...'}</span>
                 ) : (
-                  <span>Pay ₹{selectedPlan.price} with Razorpay</span>
+                  <span>{dummyPayment ? `Confirm ₹${selectedPlan.price} (dummy)` : `Pay ₹${selectedPlan.price} with Razorpay`}</span>
                 )}
               </button>
             </div>
             <p className="payment-security-note">
-              Razorpay collects the fee. If you close checkout without paying, the slot is not booked.
+              {dummyPayment
+                ? 'This is a dummy payment for testing. Real Razorpay checkout will be switched on later.'
+                : 'Razorpay collects the fee. If you close checkout without paying, the slot is not booked.'}
             </p>
           </div>
         )}

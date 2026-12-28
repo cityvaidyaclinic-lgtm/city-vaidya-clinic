@@ -3,13 +3,14 @@
 import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { addGallery, addService, approvePasswordReset, deleteBooking, logout, removeGallery, updateOrderStatus, updatePrices, updateService, updateServiceImage } from './actions';
+import { addGallery, addService, addSlotException, approvePasswordReset, deleteBooking, logout, removeGallery, removeSlotException, updateDefaultHours, updateOrderStatus, updatePrices, updateService, updateServiceImage } from './actions';
 
 const nav = [
   ['overview', 'Overview', 'Clinic summary'],
   ['bookings', 'Bookings', 'Appointments'],
   ['orders', 'Orders', 'Shop requests'],
   ['charges', 'Charges', 'Consultation fees'],
+  ['slots', 'Slots', 'Doctor hours'],
   ['gallery', 'Gallery', 'Clinic photos'],
   ['services', 'Services', 'Treatments'],
   ['accounts', 'Accounts', 'Password resets'],
@@ -54,6 +55,8 @@ export default function AdminDashboard({ data, notice, imageTypes, conditions, l
   const [confirmId, setConfirmId] = useState('');
   const [openBooking, setOpenBooking] = useState('');
   const [prices, setPrices] = useState(data.prices);
+  const [windows, setWindows] = useState(data.slots?.windows || [{ start: '10:00', end: '12:30' }, { start: '16:00', end: '19:30' }]);
+  const [exceptionKind, setExceptionKind] = useState('block');
   const [serviceSlug, setServiceSlug] = useState(data.services[0]?.slug || '');
   const selectedService = data.services.find(service => service.slug === serviceSlug) || data.services[0];
   const current = nav.find(([id]) => id === tab) || nav[0];
@@ -138,7 +141,7 @@ export default function AdminDashboard({ data, notice, imageTypes, conditions, l
         <div className="clinic-admin-grid">
           <section className="form-card">
             <h2>Today’s clinic desk</h2>
-            <p>Use the left menu to open bookings, shop orders, charges, gallery photos, services, or password-reset requests.</p>
+            <p>Use the left menu to open bookings, shop orders, charges, doctor hours, gallery photos, services, or password-reset requests.</p>
             <div className="clinic-admin-actions">
               <button type="button" className="button" onClick={() => openSection('orders')}>Open orders</button>
               <button type="button" className="button button-secondary" onClick={() => openSection('bookings')}>Open bookings</button>
@@ -227,6 +230,67 @@ export default function AdminDashboard({ data, notice, imageTypes, conditions, l
           <SubmitButton>Save charges</SubmitButton>
         </form>
       </section>}
+
+      {tab === 'slots' && <div className="clinic-admin-grid">
+        <section className="form-card">
+          <h2>Default doctor hours</h2>
+          <p>Patients see 30-minute batches inside these hours every day, unless you change a specific date.</p>
+          <form action={updateDefaultHours}>
+            <SectionField section="slots" />
+            {windows.map((window, index) => <div className="clinic-admin-inline" key={index}>
+              <label>From<input type="time" name="start" required value={window.start} onChange={event => setWindows(current => current.map((row, rowIndex) => rowIndex === index ? { ...row, start: event.target.value } : row))} /></label>
+              <label>To<input type="time" name="end" required value={window.end} onChange={event => setWindows(current => current.map((row, rowIndex) => rowIndex === index ? { ...row, end: event.target.value } : row))} /></label>
+              {windows.length > 1 && <button type="button" className="button button-secondary" onClick={() => setWindows(current => current.filter((_, rowIndex) => rowIndex !== index))}>Remove</button>}
+            </div>)}
+            {windows.length < 8 && <button type="button" className="button button-secondary" onClick={() => setWindows(current => [...current, { start: '10:00', end: '12:00' }])}>Add hours</button>}
+            <p>Batches patients will see: {(data.slots?.preview || []).join(' · ') || 'None'}</p>
+            <SubmitButton>Save default hours</SubmitButton>
+          </form>
+        </section>
+        <section className="form-card">
+          <h2>Change a specific date</h2>
+          <p>If the doctor is out, close the day, block a range (for example 5:00 PM to 9:00 PM), or set custom hours. Only open batches will show on booking.</p>
+          <form action={addSlotException}>
+            <SectionField section="slots" />
+            <label>Date<input type="date" name="date" required /></label>
+            <label>Change
+              <select name="kind" value={exceptionKind} onChange={event => setExceptionKind(event.target.value)}>
+                <option value="block">Block hours (doctor is out)</option>
+                <option value="closed">Clinic closed all day</option>
+                <option value="custom">Custom hours for this date</option>
+              </select>
+            </label>
+            {exceptionKind === 'block' && <>
+              <label>Block from<input type="time" name="blockStart" required defaultValue="17:00" /></label>
+              <label>Block until<input type="time" name="blockEnd" required defaultValue="21:00" /></label>
+            </>}
+            {exceptionKind === 'custom' && <>
+              <label>From<input type="time" name="customStart" required defaultValue="10:00" /></label>
+              <label>To<input type="time" name="customEnd" required defaultValue="13:00" /></label>
+            </>}
+            <SubmitButton>Save date change</SubmitButton>
+          </form>
+          <h3>Upcoming date changes</h3>
+          {(data.slots?.exceptions || []).length
+            ? <div className="clinic-admin-table">
+              <table>
+                <thead><tr>{['Date', 'Change', ''].map(label => <th scope="col" key={label || 'actions'}>{label}</th>)}</tr></thead>
+                <tbody>{data.slots.exceptions.map(item => <tr key={item.date}>
+                  <td>{item.date}</td>
+                  <td>{item.closed ? 'Closed all day' : item.blockStart ? 'Blocked ' + item.blockStart + '–' + item.blockEnd : 'Custom hours'}</td>
+                  <td>
+                    <form action={removeSlotException}>
+                      <SectionField section="slots" />
+                      <input type="hidden" name="date" value={item.date} />
+                      <SubmitButton className="button button-secondary">Remove</SubmitButton>
+                    </form>
+                  </td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+            : <p>No date-specific hour changes yet.</p>}
+        </section>
+      </div>}
 
       {tab === 'gallery' && <section className="form-card">
         <h2>Gallery</h2>

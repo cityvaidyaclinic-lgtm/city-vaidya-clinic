@@ -1,6 +1,7 @@
 import { isAdmin } from '../lib/admin-auth';
 import { database, databaseMode } from '../lib/database';
-import { defaultPrices, getPrices } from '../lib/site-content';
+import { defaultPrices, getPrices, getSlotSettings } from '../lib/site-content';
+import { slotsFromWindows } from '../lib/booking-config';
 import { conditions } from '../clinic';
 import { conditionSlug } from '../services/condition-slug';
 import AdminDashboard from './AdminDashboard';
@@ -23,7 +24,7 @@ const notices = {
 };
 
 const imageTypes = 'image/jpeg,image/png,image/webp,image/avif';
-const sections = new Set(['overview', 'bookings', 'orders', 'charges', 'gallery', 'services', 'accounts']);
+const sections = new Set(['overview', 'bookings', 'orders', 'charges', 'slots', 'gallery', 'services', 'accounts']);
 
 function plain(value) {
   return JSON.parse(JSON.stringify(value));
@@ -46,13 +47,14 @@ export default async function AdminPage({ searchParams }) {
     </section>;
   }
   const localStore = await databaseMode() === 'local';
-  const [prices, bookings, gallery, services, orders, customers] = await Promise.all([
+  const [prices, bookings, gallery, services, orders, customers, slotSettings] = await Promise.all([
     getPrices(db),
     db.collection('bookings').find().sort({ createdAt: -1 }).limit(200).toArray(),
     db.collection('gallery').find().sort({ _id: -1 }).limit(60).toArray(),
     db.collection('services').find({ description: { $exists: true } }).sort({ name: 1 }).limit(200).toArray(),
     db.collection('orders').find().sort({ createdAt: -1 }).limit(200).toArray(),
     db.collection('customers').find().sort({ resetRequestedAt: -1 }).limit(200).toArray(),
+    getSlotSettings(db),
   ]);
   const now = Date.now();
   const resets = customers.filter(customer => customer.resetRequestedAt).map(customer => ({
@@ -75,6 +77,10 @@ export default async function AdminPage({ searchParams }) {
       bookings: bookings.filter(isPaidBooking),
       orders,
       resets,
+      slots: {
+        ...slotSettings,
+        preview: slotsFromWindows(slotSettings.windows),
+      },
       gallery: gallery.map(photo => ({ id: String(photo._id), image: photo.image, alt: photo.alt })),
       services: services.map(service => ({ slug: String(service._id), name: service.name, description: service.description, image: service.image })),
     })}

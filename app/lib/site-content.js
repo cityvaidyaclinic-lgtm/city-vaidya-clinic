@@ -1,7 +1,16 @@
 import { database } from './database';
-import { defaultPrices } from './booking-config';
+import { defaultPrices, normalizeSlotSettings } from './booking-config';
 
 export { defaultPrices };
+
+export async function getSlotSettings(db) {
+  try {
+    const config = await (db || await database()).collection('settings').findOne({ _id: 'slots' });
+    return normalizeSlotSettings(config);
+  } catch {
+    return normalizeSlotSettings();
+  }
+}
 
 export async function getPrices(db) {
   if (!db && !process.env.MONGODB_URI) return defaultPrices;

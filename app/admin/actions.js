@@ -12,6 +12,8 @@ import { adminCookie, isAdmin, setAdminSession, verifyLogin } from '../lib/admin
 import { database } from '../lib/database';
 import { hashResetCode } from '../lib/customer-auth';
 import { randomInt } from 'node:crypto';
+import { clinicDateTime, normalizeSlotSettings, parseHm, slotsFromWindows, validDate } from '../lib/booking-config';
+import { getSlotSettings } from '../lib/site-content';
 import { clearLoginFailures, loginBlocked, loginKey, recordLoginFailure } from '../lib/login-limit';
 
 export async function login(form) {
@@ -81,7 +83,15 @@ async function imageUpload(file) {
   return { image: asset.secure_url, imagePublicId: asset.public_id };
 }
 
-const sections = new Set(['overview', 'bookings', 'orders', 'charges', 'gallery', 'services', 'accounts']);
+const sections = new Set(['overview', 'bookings', 'orders', 'charges', 'slots', 'gallery', 'services', 'accounts']);
+
+function readWindows(form, startName, endName) {
+  const starts = form.getAll(startName).map(value => String(value || '').slice(0, 5));
+  const ends = form.getAll(endName).map(value => String(value || '').slice(0, 5));
+  return starts.map((start, index) => ({ start, end: ends[index] || '' }))
+    .filter(window => parseHm(window.start) != null && parseHm(window.end) != null && parseHm(window.end) - parseHm(window.start) >= 30)
+    .slice(0, 8);
+}
 
 function adminUrl(notice, form) {
   const params = new URLSearchParams();
@@ -103,6 +113,53 @@ async function change(form, operation, paths) {
   }
   if (notice === 'saved' && field(form, 'section') === 'accounts') notice = 'resetCode';
   redirect(adminUrl(notice, form));
+}
+
+export async function updateDefaultHours(form) {
+  return change(form, async db => {
+    const windows = readWindows(form, 'start', 'end');
+    if (!windows.length || !slotsFromWindows(windows).length) throw new Error('invalid');
+    const current = await getSlotSettings(db);
+    await db.collection('settings').updateOne({ _id: 'slots' }, {
+      $set: normalizeSlotSettings({ ...current, windows }),
+    }, { upsert: true });
+  }, ['/']);
+}
+
+export async function addSlotException(form) {
+  return change(form, async db => {
+    const date = field(form, 'date');
+    const kind = field(form, 'kind');
+    if (!validDate(date) || !['closed', 'block', 'custom'].includes(kind)) throw new Error('invalid');
+    const current = await getSlotSettings(db);
+    const next = { date };
+    if (kind === 'closed') next.closed = true;
+    if (kind === 'block') {
+      next.blockStart = field(form, 'blockStart').slice(0, 5);
+      next.blockEnd = field(form, 'blockEnd').slice(0, 5);
+      if (parseHm(next.blockStart) == null || parseHm(next.blockEnd) == null || parseHm(next.blockEnd) <= parseHm(next.blockStart)) throw new Error('invalid');
+    }
+    if (kind === 'custom') {
+      next.windows = readWindows(form, 'customStart', 'customEnd');
+      if (!next.windows.length || !slotsFromWindows(next.windows).length) throw new Error('invalid');
+    }
+    const exceptions = current.exceptions.filter(item => item.date !== date && item.date >= clinicDateTime().slice(0, 10));
+    exceptions.push(next);
+    exceptions.sort((left, right) => left.date.localeCompare(right.date));
+    await db.collection('settings').updateOne({ _id: 'slots' }, {
+      $set: normalizeSlotSettings({ ...current, exceptions }),
+    }, { upsert: true });
+  }, ['/']);
+}
+
+export async function removeSlotException(form) {
+  return change(form, async db => {
+    const date = field(form, 'date');
+    const current = await getSlotSettings(db);
+    await db.collection('settings').updateOne({ _id: 'slots' }, {
+      $set: normalizeSlotSettings({ ...current, exceptions: current.exceptions.filter(item => item.date !== date) }),
+    }, { upsert: true });
+  }, ['/']);
 }
 
 export async function updatePrices(form) {

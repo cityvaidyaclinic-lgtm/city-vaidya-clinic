@@ -9,7 +9,7 @@ import { maps, phone, phoneLabel } from '../clinic';
 const AppointmentBookingModal = dynamic(() => import('./AppointmentBookingModal'), { ssr: false });
 
 export default function Appointment({ concern = '' }) {
-  const [prices] = useClinicPrices();
+  const [prices, , dummyPayment] = useClinicPrices();
   const [modalOpen, setModalOpen] = useState(false);
 
   return (
@@ -53,7 +53,7 @@ export default function Appointment({ concern = '' }) {
               <span className="launch-tag">Appointment booking</span>
               <h3>Schedule Your Appointment</h3>
               <p>
-                Select your preferred date & time slot. Pay with Razorpay. The slot is booked only after payment succeeds.
+                Select your preferred date & time slot. {dummyPayment ? 'Dummy payment is on until Razorpay goes live. Confirm checkout to hold the slot.' : 'Pay with Razorpay. The slot is booked only after payment succeeds.'}
               </p>
             </div>
 
@@ -91,7 +91,7 @@ export default function Appointment({ concern = '' }) {
             </button>
 
             <small className="launch-card-hint">
-              Secure Razorpay checkout. The slot is confirmed only after payment is complete.
+              {dummyPayment ? 'Dummy payment — no money is collected. Razorpay will replace this later.' : 'Secure Razorpay checkout. The slot is confirmed only after payment is complete.'}
             </small>
           </div>
         </div>

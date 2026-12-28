@@ -4,6 +4,10 @@ export function razorpayConfigured() {
   return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
 }
 
+export function dummyPaymentEnabled() {
+  return process.env.ENABLE_RAZORPAY !== 'true' || !razorpayConfigured() || !razorpayKeyId();
+}
+
 export function razorpayKeyId() {
   return process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID;
 }

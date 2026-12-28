@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { database } from '../../lib/database';
-import { availableTime, planTypes, validDate } from '../../lib/booking-config';
-import { getPrices } from '../../lib/site-content';
+import { availableTime, planTypes, slotsForDate, validDate } from '../../lib/booking-config';
+import { getPrices, getSlotSettings } from '../../lib/site-content';
 import { currentCustomer } from '../../lib/customer-auth';
 import { holdExpiresAt, occupyingBooking } from '../../lib/booking-slot';
-import { createRazorpayOrder, razorpayConfigured, razorpayKeyId } from '../../lib/razorpay';
+import { createRazorpayOrder, razorpayConfigured, razorpayKeyId, dummyPaymentEnabled } from '../../lib/razorpay';
 import { bookingReceipt } from '../../lib/confirm-booking';
 import { sendBookingNotification } from '../../lib/booking-whatsapp';
 
@@ -77,14 +77,15 @@ export async function POST(request) {
       });
     }
     if (existing?.requestId === requestId && existing.paymentStatus === 'paid') return json(bookingReceipt(existing));
-    if (!validDate(date) || !availableTime(date, timeSlot) || existing) {
+    const openSlots = slotsForDate(await getSlotSettings(db), date);
+    if (!validDate(date) || !availableTime(date, timeSlot, openSlots) || existing) {
       return json({ message: 'This slot is unavailable. Please choose another time.', slotUnavailable: true }, 409);
     }
     const prices = await getPrices(db);
     if (prices[planId] !== price) return json({ message: 'The consultation price has changed. Review the new amount.', prices }, 409);
 
     const fields = bookingFields({ requestId, planId, name, phone, price, date, timeSlot, concern, message, customer });
-    if (process.env.PAYMENT_MODE === 'mock') {
+    if (dummyPaymentEnabled()) {
       try {
         return await mockPay(bookings, fields, slotKey);
       } catch (error) {
