@@ -67,7 +67,7 @@ export default function AccountAuth({ mode, notice, next }) {
         <h1>{login ? 'Customer login' : 'Create account'}</h1>
         <p>{login
           ? 'Enter the mobile number and password for your shop account.'
-          : 'Register with both your mobile number and email. If you forget your password, we will ask for both — they must match this account.'}</p>
+          : 'Register with both your mobile number and email. If you forget your password, matching both updates it immediately; otherwise the clinic verifies you.'}</p>
         {(notice || localError) && <p className="auth-alert" role="status">{localError || notice}</p>}
 
         <form className="auth-form" action={login ? loginCustomer : registerCustomer} onSubmit={checkForm}>

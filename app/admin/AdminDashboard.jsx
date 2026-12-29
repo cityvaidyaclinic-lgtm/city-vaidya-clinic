@@ -351,13 +351,14 @@ export default function AdminDashboard({ data, notice, imageTypes, conditions, l
 
       {tab === 'accounts' && <section className="form-card">
         <h2>Password reset requests</h2>
-        <p>Pehle call ya WhatsApp par patient ki identity verify karo. Code sirf uske baad generate karo — ye 15 minute mein expire ho jata hai.</p>
+        <p>Yeh requests tab aati hain jab mobile aur email same account se match nahi kiye. Call ya WhatsApp par identity verify karke hi code generate karo — 15 minute mein expire hota hai.</p>
         {resets.length
           ? <div className="clinic-admin-table">
             <table>
-              <thead><tr>{['Customer', 'Requested', 'Code', ''].map(label => <th scope="col" key={label || 'actions'}>{label}</th>)}</tr></thead>
+              <thead><tr>{['Customer', 'They entered', 'Requested', 'Code', ''].map(label => <th scope="col" key={label || 'actions'}>{label}</th>)}</tr></thead>
               <tbody>{resets.map(reset => <tr key={reset.id}>
-                <td>{reset.name}<br />{reset.phone}</td>
+                <td>{reset.name}<br />{reset.phone}<br />{reset.email}</td>
+                <td>{reset.claimedPhone || '—'}<br />{reset.claimedEmail || '—'}</td>
                 <td>{new Date(reset.requestedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
                 <td>{reset.code
                   ? <><strong>{reset.code}</strong><br />Expires {new Date(reset.expiresAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}</>

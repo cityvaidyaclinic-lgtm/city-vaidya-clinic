@@ -7,9 +7,9 @@ import ForgotPassword from '../ForgotPassword';
 export const metadata = { title: 'Forgot password', robots: { index: false, follow: false } };
 
 const notices = {
-  invalid: 'Enter the same 10-digit mobile number and email used at registration.',
-  requested: 'If this mobile number and email belong to the same account, the clinic will verify your identity and share a 15-minute code. The password will not change until both match and you enter that code.',
-  code: 'The details or code did not match. Use the registered mobile number and email together, and ask the clinic for a new code if needed.',
+  invalid: 'Enter a 10-digit mobile number, the email on the account, and a new password of at least 8 characters. Both password fields must match.',
+  pending: 'This mobile number and email did not match the same account. A request has gone to the clinic. After they verify you, they will share a 6-digit code to set a new password.',
+  code: 'The code did not match or has expired. Use the registered mobile number and ask the clinic for a new code if needed.',
 };
 
 export default async function ForgotPage({ searchParams }) {
@@ -18,7 +18,7 @@ export default async function ForgotPage({ searchParams }) {
   if (await currentCustomer()) redirect(next);
   const phone = /^\d{10}$/.test(String(query.phone || '')) ? String(query.phone) : '';
   const email = String(query.email || '').trim().toLowerCase();
-  const step = query.notice === 'requested' || query.notice === 'code' ? 'code' : 'request';
+  const step = query.notice === 'pending' || query.notice === 'code' ? 'code' : 'request';
   return <ForgotPassword
     next={next}
     phone={phone}

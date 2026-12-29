@@ -10,7 +10,7 @@ export default async function RegisterPage({ searchParams }) {
   const next = safeNext(query.next);
   if (await currentCustomer()) redirect(next);
   const notice = query.notice === 'invalid'
-    ? 'Enter your name, a 10-digit mobile number, a valid email, and a password of at least 8 characters.'
+    ? 'Enter your name, a 10-digit mobile number, a valid email, and a password of at least 8 characters. Keep the same mobile and email — matching both lets you reset the password yourself.'
     : '';
   return <AccountAuth mode="register" next={next} notice={notice} />;
 }

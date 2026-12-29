@@ -96,28 +96,55 @@ export async function logoutCustomer() {
   redirect('/login');
 }
 
+async function clearReset(customers, id) {
+  await customers.updateOne({ _id: id }, {
+    $set: {
+      resetRequestedAt: '',
+      resetCodeHash: '',
+      resetCode: '',
+      resetExpires: '',
+      claimedPhone: '',
+      claimedEmail: '',
+    },
+  });
+}
+
 export async function requestPasswordReset(form) {
   const next = safeNext(form.get('next'));
   const phone = field(form, 'phone');
   const email = normalizeEmail(form.get('email'));
+  const password = field(form, 'password');
+  const confirm = field(form, 'confirm');
   const key = await loginKey('reset-request');
-  if (loginBlocked(key) || !/^\d{10}$/.test(phone) || !validEmail(email)) {
+  if (loginBlocked(key) || !/^\d{10}$/.test(phone) || !validEmail(email)
+    || password.length < 8 || password.length > 72 || password !== confirm) {
     recordLoginFailure(key);
     redirect(forgotUrl('invalid', next, phone, email));
   }
-  const customer = await (await database()).collection('customers').findOne({ phone });
-  if (customer && emailsMatch(customer.email, email)) {
-    await (await database()).collection('customers').updateOne({ _id: customer._id }, {
+  const customers = (await database()).collection('customers');
+  const byPhone = await customers.findOne({ phone });
+  const byEmail = await customers.findOne({ email });
+  if (byPhone && emailsMatch(byPhone.email, email)) {
+    await customers.updateOne({ _id: byPhone._id }, { $set: { passwordHash: hashPassword(password) } });
+    await clearReset(customers, byPhone._id);
+    clearLoginFailures(key);
+    redirect('/login?notice=reset&next=' + encodeURIComponent(next));
+  }
+  const customer = byPhone || byEmail;
+  if (customer) {
+    await customers.updateOne({ _id: customer._id }, {
       $set: {
         resetRequestedAt: new Date().toISOString(),
         resetCodeHash: '',
         resetCode: '',
         resetExpires: '',
+        claimedPhone: phone,
+        claimedEmail: email,
       },
     });
   }
   recordLoginFailure(key);
-  redirect(forgotUrl('requested', next, phone, email));
+  redirect(forgotUrl('pending', next, phone, email));
 }
 
 export async function completePasswordReset(form) {
@@ -128,31 +155,24 @@ export async function completePasswordReset(form) {
   const password = field(form, 'password');
   const confirm = field(form, 'confirm');
   const key = await loginKey('reset-complete');
-  if (loginBlocked(key) || !/^\d{10}$/.test(phone) || !validEmail(email) || !/^\d{6}$/.test(code)
+  if (loginBlocked(key) || !/^\d{10}$/.test(phone) || !/^\d{6}$/.test(code)
     || password.length < 8 || password.length > 72 || password !== confirm) {
     recordLoginFailure(key);
     redirect(forgotUrl('code', next, phone, email));
   }
   const customers = (await database()).collection('customers');
-  const customer = await customers.findOne({ phone });
+  const customer = await customers.findOne({ phone })
+    || (validEmail(email) ? await customers.findOne({ email }) : null);
   const valid = customer
-    && emailsMatch(customer.email, email)
     && customer.resetExpires
     && Date.parse(customer.resetExpires) > Date.now()
-    && checkResetCode(phone, code, customer.resetCodeHash);
+    && checkResetCode(customer.phone, code, customer.resetCodeHash);
   if (!valid) {
     recordLoginFailure(key);
     redirect(forgotUrl('code', next, phone, email));
   }
-  await customers.updateOne({ _id: customer._id }, {
-    $set: {
-      passwordHash: hashPassword(password),
-      resetRequestedAt: '',
-      resetCodeHash: '',
-      resetCode: '',
-      resetExpires: '',
-    },
-  });
+  await customers.updateOne({ _id: customer._id }, { $set: { passwordHash: hashPassword(password) } });
+  await clearReset(customers, customer._id);
   clearLoginFailures(key);
   redirect('/login?notice=reset&next=' + encodeURIComponent(next));
 }

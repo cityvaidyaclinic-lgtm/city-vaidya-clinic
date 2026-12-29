@@ -45,7 +45,7 @@ function signature(id, expires) {
 
 function publicCustomer(customer) {
   if (!customer) return null;
-  const { passwordHash, resetCode, resetCodeHash, resetExpires, resetRequestedAt, ...safe } = customer;
+  const { passwordHash, resetCode, resetCodeHash, resetExpires, resetRequestedAt, claimedPhone, claimedEmail, ...safe } = customer;
   return safe;
 }
 
