@@ -21,10 +21,12 @@ const notices = {
   database: 'Database unavailable. Try again shortly.',
   cloudinarySetup: 'Configure CLOUDINARY_URL on the server to upload images.',
   cloudinaryUpload: 'Cloudinary could not upload the image. Check the server configuration and try again.',
+  password: 'Admin password updated. Sign in with the new password next time.',
+  wrongPassword: 'Current admin password is incorrect.',
 };
 
 const imageTypes = 'image/jpeg,image/png,image/webp,image/avif';
-const sections = new Set(['overview', 'bookings', 'orders', 'charges', 'slots', 'gallery', 'services', 'accounts']);
+const sections = new Set(['overview', 'bookings', 'orders', 'charges', 'slots', 'gallery', 'services', 'accounts', 'password']);
 
 function plain(value) {
   return JSON.parse(JSON.stringify(value));

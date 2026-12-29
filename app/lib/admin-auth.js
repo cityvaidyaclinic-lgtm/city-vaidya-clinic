@@ -1,5 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
+import { checkPassword } from './customer-auth';
+import { database } from './database';
 
 export const adminCookie = 'clinic_admin';
 const lifetime = 8 * 60 * 60;
@@ -10,7 +12,7 @@ function equal(left, right) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function adminUsername() {
+export function adminUsername() {
   return String(process.env.CLINIC_ADMIN_USERNAME || 'admin').trim() || 'admin';
 }
 
@@ -19,12 +21,16 @@ function adminPassword() {
   return fromEnv.length >= 16 ? fromEnv : 'CityVaidyaAdmin2026';
 }
 
-export function verifyLogin(username, password) {
-  const expectedUser = adminUsername();
-  const expectedPassword = adminPassword();
-  return expectedPassword.length >= 16
-    && equal(String(username || '').trim(), expectedUser)
-    && equal(String(password || ''), expectedPassword);
+export async function verifyLogin(username, password) {
+  if (String(username || '').trim() !== adminUsername()) return false;
+  const given = String(password || '');
+  if (given.length < 16) return false;
+  try {
+    const config = await (await database()).collection('settings').findOne({ _id: 'admin' });
+    if (config?.passwordHash) return checkPassword(given, config.passwordHash);
+  } catch {}
+  const expected = adminPassword();
+  return expected.length >= 16 && equal(given, expected);
 }
 
 function signature(expires) {

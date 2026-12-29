@@ -8,9 +8,9 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { conditions } from '../clinic';
 import { conditionSlug } from '../services/condition-slug';
-import { adminCookie, isAdmin, setAdminSession, verifyLogin } from '../lib/admin-auth';
+import { adminCookie, adminUsername, isAdmin, setAdminSession, verifyLogin } from '../lib/admin-auth';
 import { database } from '../lib/database';
-import { hashResetCode } from '../lib/customer-auth';
+import { hashPassword, hashResetCode } from '../lib/customer-auth';
 import { randomInt } from 'node:crypto';
 import { clinicDateTime, normalizeSlotSettings, parseHm, slotsFromWindows, validDate } from '../lib/booking-config';
 import { getSlotSettings } from '../lib/site-content';
@@ -19,7 +19,7 @@ import { clearLoginFailures, loginBlocked, loginKey, recordLoginFailure } from '
 export async function login(form) {
   const key = await loginKey('admin');
   if (loginBlocked(key)) redirect('/admin?notice=locked');
-  if (!verifyLogin(form.get('username'), form.get('password'))) {
+  if (!await verifyLogin(form.get('username'), form.get('password'))) {
     recordLoginFailure(key);
     redirect('/admin?notice=login');
   }
@@ -31,7 +31,7 @@ export async function login(form) {
 export async function loginFromPortal(form) {
   const key = await loginKey('admin');
   if (loginBlocked(key)) redirect('/login?role=admin&notice=locked');
-  if (!verifyLogin(form.get('username'), form.get('password'))) {
+  if (!await verifyLogin(form.get('username'), form.get('password'))) {
     recordLoginFailure(key);
     redirect('/login?role=admin&notice=admin');
   }
@@ -83,7 +83,7 @@ async function imageUpload(file) {
   return { image: asset.secure_url, imagePublicId: asset.public_id };
 }
 
-const sections = new Set(['overview', 'bookings', 'orders', 'charges', 'slots', 'gallery', 'services', 'accounts']);
+const sections = new Set(['overview', 'bookings', 'orders', 'charges', 'slots', 'gallery', 'services', 'accounts', 'password']);
 
 function readWindows(form, startName, endName) {
   const starts = form.getAll(startName).map(value => String(value || '').slice(0, 5));
@@ -109,9 +109,10 @@ async function change(form, operation, paths) {
     await operation(await database());
     for (const path of paths) revalidatePath(path, path.includes('[') ? 'page' : undefined);
   } catch (error) {
-    notice = ['upload', 'invalid', 'exists', 'cloudinarySetup', 'cloudinaryUpload'].includes(error.message) ? error.message : 'database';
+    notice = ['upload', 'invalid', 'exists', 'cloudinarySetup', 'cloudinaryUpload', 'wrongPassword'].includes(error.message) ? error.message : 'database';
   }
   if (notice === 'saved' && field(form, 'section') === 'accounts') notice = 'resetCode';
+  if (notice === 'saved' && field(form, 'section') === 'password') notice = 'password';
   redirect(adminUrl(notice, form));
 }
 
@@ -253,6 +254,19 @@ export async function approvePasswordReset(form) {
         resetExpires: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
       },
     });
+  }, ['/admin']);
+}
+
+export async function changeAdminPassword(form) {
+  return change(form, async db => {
+    const current = String(form.get('current') || '');
+    const next = String(form.get('next') || '');
+    const confirm = String(form.get('confirm') || '');
+    if (next.length < 16 || next.length > 72 || next !== confirm) throw new Error('invalid');
+    if (!await verifyLogin(adminUsername(), current)) throw new Error('wrongPassword');
+    await db.collection('settings').updateOne({ _id: 'admin' }, {
+      $set: { passwordHash: hashPassword(next), updatedAt: new Date().toISOString() },
+    }, { upsert: true });
   }, ['/admin']);
 }
 

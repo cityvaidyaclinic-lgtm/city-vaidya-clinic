@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { addGallery, addService, addSlotException, approvePasswordReset, deleteBooking, logout, removeGallery, removeSlotException, updateDefaultHours, updateOrderStatus, updatePrices, updateService, updateServiceImage } from './actions';
+import { addGallery, addService, addSlotException, approvePasswordReset, changeAdminPassword, deleteBooking, logout, removeGallery, removeSlotException, updateDefaultHours, updateOrderStatus, updatePrices, updateService, updateServiceImage } from './actions';
 
 const nav = [
   ['overview', 'Overview', 'Clinic summary'],
@@ -14,6 +14,7 @@ const nav = [
   ['gallery', 'Gallery', 'Clinic photos'],
   ['services', 'Services', 'Treatments'],
   ['accounts', 'Accounts', 'Password resets'],
+  ['password', 'Password', 'Admin login'],
 ];
 
 const servicePanels = [
@@ -374,6 +375,18 @@ export default function AdminDashboard({ data, notice, imageTypes, conditions, l
             </table>
           </div>
           : <p>No password reset requests right now.</p>}
+      </section>}
+
+      {tab === 'password' && <section className="form-card">
+        <h2>Change admin password</h2>
+        <p>Current password daalo, phir naya password (kam se kam 16 characters). Yeh MongoDB mein save hota hai — Vercel .env badalne ki zaroorat nahi.</p>
+        <form action={changeAdminPassword}>
+          <SectionField section="password" />
+          <label>Current password<input type="password" name="current" required minLength={16} maxLength={72} autoComplete="current-password" /></label>
+          <label>New password<input type="password" name="next" required minLength={16} maxLength={72} autoComplete="new-password" /></label>
+          <label>Confirm new password<input type="password" name="confirm" required minLength={16} maxLength={72} autoComplete="new-password" /></label>
+          <SubmitButton>Update admin password</SubmitButton>
+        </form>
       </section>}
     </div>
   </section>;
