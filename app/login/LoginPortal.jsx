@@ -30,7 +30,7 @@ export default function LoginPortal({ next, role, notice, noticeKind = 'error' }
           : 'Sign in to book a paid appointment, place a shop order, and see your history.'}</p>
         <ul className="auth-points">
           <li><Icon name="calendar" /><span>Book a slot only after payment is complete</span></li>
-          <li><Icon name="phone" /><span>Customers use a 10-digit mobile number</span></li>
+          <li><Icon name="phone" /><span>Customers sign in with email and password</span></li>
           <li><Icon name="activity" /><span>Admin uses the clinic username and password</span></li>
         </ul>
       </aside>
@@ -41,7 +41,7 @@ export default function LoginPortal({ next, role, notice, noticeKind = 'error' }
           <button type="button" role="tab" aria-selected={admin} className={admin ? 'is-active' : ''} onClick={() => setTab('admin')}>Admin</button>
         </div>
         <h1>{admin ? 'Admin login' : 'Customer login'}</h1>
-        <p>{admin ? 'Enter the clinic admin username and password.' : 'Enter the mobile number and password for your account.'}</p>
+        <p>{admin ? 'Enter the clinic admin username and password.' : 'Enter the email and password for your account.'}</p>
         {notice && <p className={noticeKind === 'ok' ? 'auth-alert auth-alert-ok' : 'auth-alert'} role="status">{notice}</p>}
 
         {admin ? <form className="auth-form" action={loginFromPortal}>
@@ -59,10 +59,9 @@ export default function LoginPortal({ next, role, notice, noticeKind = 'error' }
           <Submit>Sign in to admin</Submit>
         </form> : <form className="auth-form" action={loginCustomer}>
           <input type="hidden" name="next" value={next} />
-          <label>Mobile number
+          <label>Email
             <span className="auth-field">
-              <span>+91</span>
-              <input name="phone" required inputMode="numeric" pattern="[0-9]{10}" maxLength={10} autoComplete="tel" />
+              <input name="email" type="email" required maxLength={120} autoComplete="email" placeholder="you@gmail.com" />
             </span>
           </label>
           <label>Password

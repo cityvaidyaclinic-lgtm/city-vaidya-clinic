@@ -23,8 +23,8 @@ export default function AccountAuth({ mode, notice, next }) {
   const [email, setEmail] = useState('');
   const [focused, setFocused] = useState('');
   const [localError, setLocalError] = useState('');
-  const phoneReady = /^\d{10}$/.test(phone);
-  const emailReady = login || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const phoneReady = login || /^\d{10}$/.test(phone);
+  const emailReady = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const passwordReady = login ? password.length > 0 : password.length >= 8;
   const nameReady = login || name.trim().length >= 2;
   const ready = phoneReady && passwordReady && nameReady && emailReady;
@@ -38,7 +38,7 @@ export default function AccountAuth({ mode, notice, next }) {
     if (!ready) {
       event.preventDefault();
       setLocalError(login
-        ? 'Enter your 10-digit mobile number and password.'
+        ? 'Enter your email and password.'
         : 'Enter your name, 10-digit mobile number, email, and a password of at least 8 characters.');
     }
   }
@@ -50,10 +50,10 @@ export default function AccountAuth({ mode, notice, next }) {
         <p className="eyebrow">City Vaidya Clinic</p>
         <h2>{login ? 'Welcome back' : 'Join the clinic shop'}</h2>
         <p>{login
-          ? 'Sign in with your mobile number to place an order and follow clinic acceptance.'
+          ? 'Sign in with your email and password to place an order and follow clinic acceptance.'
           : 'Create an account with your mobile number and email. Both will be asked together if you forget your password.'}</p>
         <ul className="auth-points">
-          <li className={phoneReady ? 'is-ready' : ''}><Icon name="phone" /><span>Use your 10-digit mobile number</span></li>
+          <li className={login ? (emailReady ? 'is-ready' : '') : (phoneReady ? 'is-ready' : '')}><Icon name="phone" /><span>{login ? 'Use the email on your account' : 'Use your 10-digit mobile number'}</span></li>
           <li className={passwordReady ? 'is-ready' : ''}><Icon name="leaf" /><span>Track every shop order in one place</span></li>
           <li><Icon name="activity" /><span>See delivery details after the clinic accepts</span></li>
         </ul>
@@ -66,7 +66,7 @@ export default function AccountAuth({ mode, notice, next }) {
         </div>
         <h1>{login ? 'Customer login' : 'Create account'}</h1>
         <p>{login
-          ? 'Enter the mobile number and password for your shop account.'
+          ? 'Enter the email and password for your shop account.'
           : 'Register with both your mobile number and email. If you forget your password, matching both updates it immediately; otherwise the clinic verifies you.'}</p>
         {(notice || localError) && <p className="auth-alert" role="status">{localError || notice}</p>}
 
@@ -78,7 +78,7 @@ export default function AccountAuth({ mode, notice, next }) {
               onChange={event => { setName(event.target.value); setLocalError(''); }} />
           </label>}
 
-          <label className={(focused === 'phone' ? 'is-focused' : '') + (phone && !phoneReady ? ' is-invalid' : '') + (phoneReady ? ' is-valid' : '')}>
+          {!login && <label className={(focused === 'phone' ? 'is-focused' : '') + (phone && !phoneReady ? ' is-invalid' : '') + (phoneReady ? ' is-valid' : '')}>
             Mobile number
             <span className="auth-field">
               <Icon name="phone" />
@@ -88,13 +88,13 @@ export default function AccountAuth({ mode, notice, next }) {
                 onChange={event => { setPhone(event.target.value.replace(/\D/g, '').slice(0, 10)); setLocalError(''); }} />
               <em>{phone.length}/10</em>
             </span>
-          </label>
+          </label>}
 
-          {!login && <label className={(focused === 'email' ? 'is-focused ' : '') + (email && !emailReady ? 'is-invalid' : '') + (emailReady ? ' is-valid' : '')}>Email
-            <input name="email" type="email" required maxLength={120} autoComplete="email" value={email}
+          <label className={(focused === 'email' ? 'is-focused ' : '') + (email && !emailReady ? 'is-invalid' : '') + (emailReady ? ' is-valid' : '')}>Email
+            <input name="email" type="email" required maxLength={120} autoComplete="email" placeholder="you@gmail.com" value={email}
               onFocus={() => setFocused('email')} onBlur={() => setFocused('')}
               onChange={event => { setEmail(event.target.value); setLocalError(''); }} />
-          </label>}
+          </label>
 
           <label className={(focused === 'password' ? 'is-focused' : '') + (passwordReady ? ' is-valid' : '')}>
             Password

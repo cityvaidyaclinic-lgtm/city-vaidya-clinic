@@ -75,12 +75,12 @@ export async function registerCustomer(form) {
 
 export async function loginCustomer(form) {
   const next = safeNext(form.get('next'));
-  const phone = field(form, 'phone');
+  const email = normalizeEmail(form.get('email'));
   const password = field(form, 'password');
   const key = await loginKey('customer');
   if (loginBlocked(key)) redirect('/login?notice=login&next=' + encodeURIComponent(next));
-  const customer = /^\d{10}$/.test(phone)
-    ? await (await database()).collection('customers').findOne({ phone })
+  const customer = validEmail(email)
+    ? await (await database()).collection('customers').findOne({ email })
     : null;
   if (!customer || !checkPassword(password, customer.passwordHash)) {
     recordLoginFailure(key);
